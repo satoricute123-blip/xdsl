@@ -501,10 +501,23 @@ class SymbolOpInterface(OpTrait):
         return self.get_visibility(op) is not Visibility.PUBLIC
 
     def verify(self, op: Operation) -> None:
-        # This helper has the same behaviour, so we reuse it as a verifier.That is, it
-        # raises a VerifyException iff this operation is a non-optional symbol *and*
-        # there is no "sym_name" attribute or property.
-        self.get_sym_attr_name(op)
+        from xdsl.dialects.builtin import StringAttr
+        from xdsl.utils.symbol_table import Visibility
+
+        if self.get_sym_attr_name(op) is None:
+            return
+
+        visibility = op.get_attr_or_prop("sym_visibility")
+        if visibility is None:
+            return
+        if not isinstance(visibility, StringAttr):
+            raise VerifyException("Expected 'sym_visibility' to be a StringAttr")
+        try:
+            Visibility(visibility.data)
+        except ValueError as exc:
+            raise VerifyException(
+                f"Expected 'sym_visibility' to be public, private, or nested, got {visibility}"
+            ) from exc
 
 
 class OptionalSymbolOpInterface(SymbolOpInterface):

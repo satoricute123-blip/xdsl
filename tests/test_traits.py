@@ -398,6 +398,21 @@ def test_symbol_op_interface_get_visibility_invalid(
         interface.get_visibility(op)
 
 
+@pytest.mark.parametrize(
+    "visibility",
+    [IntegerAttr(1, 32), StringAttr("invalid")],
+    ids=["wrong-type", "unknown-value"],
+)
+def test_symbol_op_interface_verify_invalid_visibility(visibility: Attribute):
+    op = test.TestSymbolOp(
+        properties={"sym_name": StringAttr("f")},
+        attributes={"sym_visibility": visibility},
+    )
+
+    with pytest.raises(VerifyException, match="sym_visibility"):
+        op.verify()
+
+
 def _make_symbol_with_visibility(
     visibility: Visibility,
 ) -> tuple[Operation, SymbolOpInterface]:
@@ -415,6 +430,15 @@ def _make_symbol_with_visibility(
     interface = op.get_trait(SymbolOpInterface)
     assert interface is not None
     return op, interface
+
+
+def test_symbol_op_interface_verify_visibility_with_overridden_getter():
+    op, interface = _make_symbol_with_visibility(Visibility.PRIVATE)
+    op.attributes["sym_visibility"] = StringAttr("invalid")
+
+    assert interface.get_visibility(op) is Visibility.PRIVATE
+    with pytest.raises(VerifyException, match="sym_visibility"):
+        op.verify()
 
 
 @pytest.mark.parametrize(
@@ -471,6 +495,8 @@ def test_optional_symbol_op_interface():
     assert interface.is_optional_symbol(no_symbol)
     no_symbol.verify()
     assert interface.get_sym_attr_name(no_symbol) is None
+    unnamed = OptionalSymNameOp(attributes={"sym_visibility": StringAttr("invalid")})
+    unnamed.verify()
 
     symbol = OptionalSymNameOp(attributes={"sym_name": StringAttr("main")})
     interface = symbol.get_trait(SymbolOpInterface)
